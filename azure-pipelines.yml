@@ -44,12 +44,23 @@ steps:
 
 - script: |
     set -e
+    version="$(GitVersion.SemVer)"
+    echo "Checking npm for version $version."
     status=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
-      "https://registry.npmjs.org/@templafy%2fdelivery-connector-library/$(GitVersion.SemVer)")
+      "https://registry.npmjs.org/@templafy%2fdelivery-connector-library/$version")
     case "$status" in
-      200) echo "##vso[task.setvariable variable=packageExists]true" ;;
-      404) echo "##vso[task.setvariable variable=packageExists]false" ;;
-      *) echo "npm version lookup returned HTTP $status" >&2; exit 1 ;;
+      200)
+        echo "npm version $version is already published."
+        echo "##vso[task.setvariable variable=packageExists]true"
+        ;;
+      404)
+        echo "npm version $version is not published yet."
+        echo "##vso[task.setvariable variable=packageExists]false"
+        ;;
+      *)
+        echo "npm lookup for version $version returned HTTP $status." >&2
+        exit 1
+        ;;
     esac
   displayName: 'Check if package was already published'
   condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
