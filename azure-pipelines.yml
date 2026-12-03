@@ -70,5 +70,6 @@ steps:
   displayName: 'Yarn publish'
   condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'), eq(variables['packageExists'], 'false'))
 
-- script: 'git push https://$(GitHubToken)@github.com/templafy/DeliveryConnectorLibrary.git'
+- script: 'git push https://$(GitHubToken)@github.com/templafy/DeliveryConnectorLibrary.git HEAD:refs/heads/master'
   displayName: Push to GitHub
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
