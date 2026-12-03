@@ -43,21 +43,21 @@ steps:
 - template: pipeline-templates/backend/advanced-security-scan.yml@templates
 
 - script: |
-    latestPublishedPackage=$(yarn info @templafy/delivery-connector-library@$(GitVersion.SemVer) --json | jq .data | jq  -r '.["dist-tags"]["latest"]')
-    echo $latestPublishedPackage
-    if [[ $latestPublishedPackage == $(GitVersion.SemVer) ]]; then
-      echo "Npm package with version $(GitVersion.SemVer) is already pushed."
-      echo "##vso[task.setvariable variable=packageExists]true"
-    else
-      echo "Npm package with version $(GitVersion.SemVer) is not pushed."
-      echo "##vso[task.setvariable variable=packageExists]false"
-    fi
+    set -e
+    status=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
+      "https://registry.npmjs.org/@templafy%2fdelivery-connector-library/$(GitVersion.SemVer)")
+    case "$status" in
+      200) echo "##vso[task.setvariable variable=packageExists]true" ;;
+      404) echo "##vso[task.setvariable variable=packageExists]false" ;;
+      *) echo "npm version lookup returned HTTP $status" >&2; exit 1 ;;
+    esac
   displayName: 'Check if package was already published'
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
 
 - script: yarn publish --new-version $(GitVersion.SemVer) --no-git-tag-version --access public
   workingDirectory: ./build
   displayName: 'Yarn publish'
-  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'), ne(variables['packageExists'], 'true'))
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'), eq(variables['packageExists'], 'false'))
 
 - script: 'git push https://$(GitHubToken)@github.com/templafy/DeliveryConnectorLibrary.git'
   displayName: Push to GitHub
